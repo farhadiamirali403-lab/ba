@@ -1,0 +1,444 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Heart.py</title>
+<meta name="claude:search" content="A full-screen animated love message for phones. A glitchy terminal-style phrase decodes, turns into a glowing heart made of text characters under red matrix rain, then fills with I love you in many languages. Looks like a hacker terminal with a live code panel. Also called ASCII heart or matrix heart animation.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Vazirmatn:wght@500;700&display=swap">
+<style>
+/* Layout: one phone-width column; the canvas fills it, a small HUD and a code panel sit at the bottom. */
+:root{
+  --bg:#06020a; --rose:#ff3d7f; --pink:#ff9ad0; --cream:#ffe9f0; --dim:#7a2a46; --ink:#b86b88;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --fa:'Vazirmatn','JetBrains Mono',system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--cream);font-family:var(--mono);overflow:hidden;-webkit-tap-highlight-color:transparent;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stage{position:relative;height:100%;max-width:480px;margin:0 auto}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.clock{position:absolute;top:10px;right:0;font-size:11px;color:var(--pink);display:flex;gap:7px;align-items:center;letter-spacing:.03em}
+.clock i{width:7px;height:7px;border-radius:50%;background:var(--rose);box-shadow:0 0 8px var(--rose);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.hud{position:absolute;left:0;bottom:176px;font-size:11px;line-height:1.55;color:var(--ink);white-space:pre}
+.hud b{font-weight:400;color:var(--pink)}
+.code{position:absolute;left:0;right:0;bottom:0;height:156px;border-top:1px solid #2a1020;background:#0a0410;font-size:10.5px;line-height:1.5;overflow:hidden}
+.code .bar{display:flex;justify-content:space-between;padding:5px 8px;color:var(--ink);border-bottom:1px solid #1d0b16;font-size:10px}
+.code .ln{display:flex;gap:10px;padding:0 8px;white-space:pre;color:#a8708a}
+.code .ln em{font-style:normal;color:#5b3347;min-width:2.2em;text-align:right}
+.code .ln.on{background:#3a1226;color:var(--cream);box-shadow:inset 2px 0 0 var(--rose)}
+.code .kw{color:#ff6fa5}.code .fn{color:#ffc2dd}.code .cm{color:#6a3a50}
+.veil{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--bg);cursor:pointer;text-align:center;transition:opacity .8s}
+.veil.gone{opacity:0;pointer-events:none}
+.veil .prompt{font-size:15px;color:var(--pink)}
+.veil .prompt span{animation:blink 1s steps(1) infinite}
+.veil .fa{font-family:var(--fa);font-size:20px;font-weight:500;direction:rtl;color:var(--cream)}
+button{font:inherit;color:inherit}
+.note{position:absolute;top:6px;left:0;z-index:4;display:flex;gap:7px;align-items:center;padding:7px 13px;border-radius:999px;border:1px solid var(--rose);background:rgba(20,6,16,.7);color:var(--cream);font-family:var(--fa);font-size:14px;font-weight:500;cursor:pointer;direction:rtl;animation:glow 2.4s ease-in-out infinite}
+.note b{color:var(--rose);font-weight:400}
+@keyframes glow{50%{box-shadow:0 0 14px rgba(255,61,127,.55)}}
+.note:focus-visible,.close:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.letter{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px 0;background:rgba(6,2,10,.9);opacity:0;pointer-events:none;transition:opacity .5s}
+.letter.open{opacity:1;pointer-events:auto}
+.paper{width:100%;max-height:100%;overflow-y:auto;padding:26px 22px 20px;border:1px solid #4a1830;border-radius:6px;background:#12060f;box-shadow:0 0 40px rgba(255,61,127,.18);direction:rtl;font-family:var(--fa);text-align:right}
+.paper .to{font-size:12px;color:var(--ink);letter-spacing:.02em;margin-bottom:14px}
+.paper p{margin:0 0 12px;font-size:17px;line-height:2;font-weight:500;color:var(--cream);opacity:0}
+.paper p.big{font-size:30px;font-weight:700;line-height:1.5;color:var(--pink);text-shadow:0 0 16px rgba(255,61,127,.7);text-align:center;margin:18px 0}
+.paper .sig{color:var(--pink);margin-top:6px}
+.letter.open .paper p{animation:rise .9s both;animation-delay:calc(var(--i)*.7s + .3s)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.close{display:block;margin:12px auto 0;padding:8px 22px;border-radius:999px;border:1px solid #4a1830;background:transparent;color:var(--ink);font-family:var(--fa);font-size:14px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.clock i,.veil .prompt span,.note{animation:none}.letter.open .paper p{animation:none;opacity:1}}
+</style>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="clock"><i></i><span id="clk">t 00.00s</span></div>
+  <div class="hud" id="hud"></div>
+  <div class="code"><div class="bar"><span>py heart.py</span><span id="runs">running · 60 fps</span></div><div id="lines"></div></div>
+ <button class="note" id="note" type="button"><b>&#9829;</b> نامه</button>
+  <div class="letter" id="letter" role="dialog" aria-label="نامه">
+    <div class="paper">
+      <div class="to">از امیرعلی، برای باران</div>
+      <p style="--i:0">باران عزیزم،</p>
+      <p style="--i:1">این قلب رو با کد ساختم، چون می‌خواستم یه چیزی فقط مال تو باشه.</p>
+      <p style="--i:2">هر کلمه‌ای که دورش می‌چرخه یه زبان دیگه‌ست، ولی همه‌شون یه چیز می‌گن:</p>
+      <p class="big" style="--i:3">دوستت دارم</p>
+      <p class="sig" style="--i:4">همیشه مال تو،<br>امیرعلی</p>
+      <button class="close" id="close" type="button">بستن</button>
+    </div>
+  </div>
+  <div class="veil" id="veil" role="button" tabindex="0">
+    <div class="prompt">&gt; python heart.py<span>_</span></div>
+    <div class="fa">برای شروع، صفحه رو لمس کن</div>
+  </div>
+</div>
+<script>
+(()=>{
+"use strict";
+const NAME="باران",NAME_EN="Baran",FROM="امیرعلی";
+const $=id=>document.getElementById(id);
+const cv=$("cv"),ctx=cv.getContext("2d");
+const mc=document.createElement("canvas"),mx=mc.getContext("2d",{willReadFrequently:true});
+const TAU=Math.PI*2,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
+const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+const hash=(a,b,c=0)=>{let h=(a*374761393+b*668265263+c*2147483647)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
+const GL="01@#%&$?!/\\|<>+=*xXoO:;~^".split("");
+const RAMP=" .:-~=+?*xX%#&@".split("");
+let W=0,H=0,dpr=1,FS=10,cw=6,ch=11,cols=0,rows=0,S=1,CX=0,CY=0;
+let rain=[],maskPhrase=null,maskCenter=null,parts=[],slots=[];
+
+/* palettes: 4 colour families x 12 brightness levels */
+const LV=12;
+const FAM=[[[34,6,16],[255,70,105]],[[70,14,40],[255,165,214]],[[150,92,122],[255,240,246]],[[90,20,80],[238,96,228]]];
+const PAL=[];
+const HEART=[[80,8,36],[235,50,100],[255,196,228]];
+FAM.forEach(([a,b],f)=>{for(let i=0;i<LV;i++){const t=i/(LV-1);let c;
+  if(f===1){const k=t<0.6?0:1,tt=t<0.6?t/0.6:(t-0.6)/0.4,p=HEART[k],q=HEART[k+1];c=p.map((v,j)=>Math.round(v+(q[j]-v)*tt))}
+  else c=a.map((v,k)=>Math.round(v+(b[k]-v)*t));
+  PAL.push("rgb("+c.join(",")+")")}});
+
+function maskText(lines,f,weight,vs){
+  mc.width=cols;mc.height=rows;
+  mx.setTransform(1,0,0,cw/ch*vs,0,0);mx.clearRect(0,0,cols,rows*ch/cw/vs);
+  mx.fillStyle="#fff";mx.textBaseline="middle";
+  mx.font=weight+" "+f+"px 'JetBrains Mono',monospace";
+  for(const l of lines){mx.textAlign=l.a||"left";mx.fillText(l.t,l.x,l.y*ch/cw/vs)}
+  const d=mx.getImageData(0,0,cols,rows).data,out=new Float32Array(cols*rows);
+  for(let i=0;i<out.length;i++)out[i]=d[i*4+3]/255;
+  return out;
+}
+
+function buildMasks(){
+  const f=0.2*cols,vs=1.5,em=f*vs*cw/ch,r1=rows*0.2;
+  splitR=r1+em*0.5;
+  maskPhrase=maskText([{t:"I love",x:cols*0.07,y:r1},{t:"you",x:cols*0.2,y:r1+em*0.98}],f,700,vs);
+  const fc=0.36*S/cw,vc=1.7,e2=fc*vc*cw/ch,mid=(CY-0.12*S)/ch;
+  maskCenter=maskText([{t:"I LOVE",x:CX/cw,y:mid-e2*0.49,a:"center"},{t:"YOU",x:CX/cw,y:mid+e2*0.49,a:"center"}],fc,700,vc);
+  const lit=[];
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)if(maskPhrase[r*cols+c]>0.5)lit.push(c,r);
+  phraseCells=lit;
+}
+let phraseCells=[],splitR=0;
+
+function resize(){
+  const r=cv.getBoundingClientRect();W=Math.max(240,r.width|0);H=Math.max(320,r.height|0);
+  dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;
+  FS=W<340?9:10;ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.font=FS+"px 'JetBrains Mono',monospace";cw=ctx.measureText("M").width||FS*.6;ch=Math.round(FS*1.12);
+  cols=Math.floor(W/cw);rows=Math.floor(H/ch);
+  S=Math.min(W*0.41,(H-330)/2.3);
+  const A=H-230;CX=W/2;CY=A/2+30+0.125*S;
+  rain=[];for(let c=0;c<cols;c++)rain.push({y:-Math.random()*rows,v:6+Math.random()*14,len:6+Math.random()*18});
+  buildMasks();parts=[];slots=[];
+}
+
+/* ---------- heart maths ---------- */
+const heartF=(x,y)=>{const x2=x*x,q=x2+y*y-1;return q*q*q-x2*y*y*y};
+function edge(y){let x=0;while(x<1.4&&heartF(x,y)<0)x+=0.01;return x}
+function heartLum(x,y,t,c,r){
+  const f=heartF(x,y);if(f>=0)return -1;
+  const d=Math.min(1,-f*2.2);
+  let l=0.44+0.16*smooth(d)+0.34*Math.exp(-d*14);
+  const hx=(x+0.45)/0.34,hy=(y-0.6)/0.2;
+  l+=0.5*Math.exp(-(hx*hx+hy*hy)*1.3);
+  return l+(hash(c,r,Math.floor(t*6))-0.5)*0.12;
+}
+
+/* ---------- words ---------- */
+const WORDS=["Te amo","Ti amo","Je t'aime","Ich liebe dich","Eu te amo","Seni seviyorum","Wo ai ni","Aishiteru","Saranghae","Ami tomake bhalobashi","Mujhe tumse pyaar hai","أحبك","S'agapo","Te dua","Eg elska thig","Ek is lief vir jou","Mahal kita","T'estimo","Ik hou van jou","Jag alskar dig","Kocham cie","Ya tebya lyublyu","Nakupenda","Anh yeu em","Szeretlek","Te iubesc","Rakastan sinua","Aloha au ia oe","Yes kez sirumem","Volim te","Te quiero","Ljubim te"];
+const isRtl=s=>/[\u0600-\u06FF]/.test(s);
+let wordPx=11;
+function layoutWords(){
+  wordPx=W<340?10:11.5;const wc=wordPx*0.6;
+  const ys=[0.97,0.82,0.67,0.52,0.38,0.24,0.1,-0.04,-0.18,-0.32],raw=[];
+  for(const y of ys){
+    const e=edge(y),block=y<0.62&&y>-0.36,av=e-0.1-(block?0.66:0.05);
+    if(av<0.25)continue;
+    raw.push({y,al:"left",x:CX+(-e+0.1)*S,max:av*S});
+    raw.push({y,al:"right",x:CX+(e-0.1)*S,max:av*S});
+  }
+  for(const y of [-0.5,-0.63,-0.76,-0.88]){const e=edge(y);raw.push({y,al:"center",x:CX,max:(2*e-0.3)*S})}
+  for(let i=raw.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[raw[i],raw[j]]=[raw[j],raw[i]]}
+  const used=new Set();slots=[];
+  const BIG=wordPx+3.5,must=["دوستت دارم","عاشقتم"];
+  must.forEach((w,k)=>{
+    const need=w.length*BIG*0.6*1.1;
+    let bi=-1;raw.forEach((q,i)=>{if(q.max>=need&&(q.y>0.8||q.al==="center")&&(bi<0||q.max>raw[bi].max))bi=i});
+    if(bi<0)return;
+    const q=raw.splice(bi,1)[0];
+    slots.push({text:w,al:q.al,x:q.x,y:CY-q.y*S+4,t0:0.4+k*0.5,fam:1,big:true});
+  });
+  raw.forEach((s,i)=>{
+    const fit=WORDS.map((w,k)=>({w,k,px:w.length*wc*(isRtl(w)?1.05:1)})).filter(o=>!used.has(o.k)&&o.px<=s.max);
+    if(!fit.length)return;
+    fit.sort((a,b)=>b.px-a.px);
+    const o=fit[Math.min(fit.length-1,Math.random()*Math.min(3,fit.length)|0)];
+    used.add(o.k);
+    slots.push({text:o.w,al:s.al,x:s.x,y:CY-s.y*S+4,t0:1.4+(slots.length-2)*0.36,fam:slots.length%3===1?1:2});
+  });
+}
+
+/* ---------- particles for the "form" scene ---------- */
+function makeParts(){
+  parts=[];const N=Math.min(760,phraseCells.length>>1);if(!N)return;
+  const split=splitR;
+  for(let i=0;i<N;i++){
+    const k=(Math.random()*(phraseCells.length/2)|0)*2,sc=phraseCells[k],sr=phraseCells[k+1];
+    let dc=CX/cw,dr=CY/ch;
+    for(let n=0;n<40;n++){const x=Math.random()*2.4-1.2,y=Math.random()*2.3-1.05;if(heartF(x,y)<0){dc=(CX+x*S)/cw;dr=(CY-y*S)/ch;break}}
+    parts.push({sc,sr,dc,dr,delay:sc/cols*0.35+Math.random()*0.12,sw:(Math.random()-.5)*2.2,g:GL[Math.random()*GL.length|0],fam:sr<split?2:3});
+  }
+}
+
+/* ---------- frame ---------- */
+const DUR=23.8,B=[3.2,6.8,18.8,23.8],SCN=["phrase","form","love","finale"];
+let cellB=null,cellG=null,order=null,rainB=null,counts=new Int32Array(PAL.length+1);
+let stat={lit:0,dec:0,fly:0,pulse:0,words:0,sc:0};
+
+function frame(tt,dt){
+  const n=cols*rows;
+  if(!cellB||cellB.length!==n){cellB=new Int16Array(n);cellG=new Array(n);order=new Int32Array(n);rainB=new Float32Array(n)}
+  const sc=tt<B[0]?0:tt<B[1]?1:tt<B[2]?2:3;
+  const u=[tt/B[0],(tt-B[0])/(B[1]-B[0]),(tt-B[1])/(B[2]-B[1]),(tt-B[2])/(B[3]-B[2])][sc];
+  const lt=tt-B[1];
+  const ph=(tt*1.2)%1;
+  let pulse=Math.exp(-ph*9)+(ph>0.28?0.5*Math.exp(-(ph-0.28)*10):0);
+  pulse*=sc>=2?1:sc===1?smooth(u):0;
+  const bs=1+0.045*pulse;
+  const ha=sc===0?0:sc===1?smooth((u-0.45)/0.55):1;
+  const splitRow=splitR;
+  const tick=Math.floor(tt*10);
+
+  rainB.fill(0);
+  for(let c=0;c<cols;c++){
+    const d=rain[c];d.y+=d.v*dt;
+    if(d.y-d.len>rows){d.y=-Math.random()*rows*0.5;d.v=6+Math.random()*14;d.len=6+Math.random()*18}
+    const hy=Math.floor(d.y);
+    for(let k=0;k<d.len;k++){const r=hy-k;if(r>=0&&r<rows){const i=r*cols+c,v=1-k/d.len;if(v>rainB[i])rainB[i]=v}}
+  }
+
+  counts.fill(0);let lit=0;
+  const decAll=sc===0?smooth(u/0.6):1;
+  const cf=sc===2?smooth(lt/1.4):sc===3?1:0;
+  const wp=sc===3?-1.5+smooth(u*1.4)*3.2:0;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const i=r*cols+c;let b=-1,g="",lev=0;
+    const rb=rainB[i]*0.72;
+    if(rb>0.05){b=Math.floor(rb*(LV-1));g=GL[Math.floor(hash(c,r,tick+(i&3))*GL.length)];lev=rb}
+    if(ha>0){
+      const x=(c*cw+cw/2-CX)/(S*bs),y=(CY-(r*ch+ch/2))/(S*bs);
+      if(x>-1.3&&x<1.3&&y>-1.1&&y<1.35){
+        let hl=heartLum(x,y,tt,c,r);
+        if(hl>=0){
+          hl*=ha;
+          if(cf>0){const mc0=maskCenter;const near=mc0[i]>0.3?1:((c>0&&mc0[i-1]>0.3)||(c<cols-1&&mc0[i+1]>0.3)||(r>0&&mc0[i-cols]>0.3)||(r<rows-1&&mc0[i+cols]>0.3))?0.6:0;hl*=1-near*cf}
+          if(sc===3){const q=x*0.8-y*0.6;hl+=0.5*Math.exp(-((q-wp)/0.2)*((q-wp)/0.2))*ha}
+          if(hl>lev){const h=clamp(hl);lev=hl;b=LV+Math.min(LV-1,Math.floor(h*LV));g=RAMP[Math.floor(h*(RAMP.length-1))]}
+        }
+      }
+    }
+    if(cf>0){
+      const m=maskCenter[i]*cf;
+      if(m>0.3){b=-1}
+    }
+    if(sc<2){
+      const m=maskPhrase[i];
+      if(m>0.25){
+        let vis=1,dec=true;
+        if(sc===0){dec=decAll>hash(c,r)*0.65+c/cols*0.35}
+        else{const thr=c/cols*0.35;vis=u<thr?1:clamp(1-(u-thr)*7)}
+        if(vis>0.02){
+          const fam=r>splitRow?3:2;
+          if(dec){b=fam*LV+Math.floor(clamp((0.5+0.5*m)*vis)*(LV-1));g="#@%8"[Math.floor(hash(c,r,1)*4)]}
+          else{b=fam*LV+Math.floor((0.4+0.3*hash(c,r,tick))*(LV-1));g=GL[Math.floor(hash(c,r,tick)*GL.length)]}
+        }
+      }
+    }
+    if(b>=0){cellB[i]=b+1;cellG[i]=g;counts[b+1]++;lit++}else cellB[i]=0;
+  }
+  for(let b=1;b<counts.length;b++)counts[b]+=counts[b-1];
+  const pos=counts.slice();
+  for(let i=0;i<n;i++){const b=cellB[i];if(b)order[pos[b-1]++]=i}
+
+  /* draw */
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.globalAlpha=1;ctx.fillStyle="#06020a";ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=Math.min(clamp(tt/0.35),1-smooth((tt-DUR+0.5)/0.5));
+  if(ha>0){
+    const gy=CY-0.1*S*bs,g=ctx.createRadialGradient(CX,gy,S*0.1,CX,gy,S*1.55*bs),a=(0.15+0.2*pulse)*ha;
+    g.addColorStop(0,"rgba(255,40,110,"+a.toFixed(3)+")");g.addColorStop(1,"rgba(255,40,110,0)");
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  }
+  ctx.font=FS+"px 'JetBrains Mono',monospace";ctx.textBaseline="top";ctx.textAlign="left";ctx.direction="ltr";
+  for(let b=0;b<PAL.length;b++){
+    const s0=counts[b],s1=counts[b+1];if(s0===s1)continue;
+    ctx.fillStyle=PAL[b];
+    for(let k=s0;k<s1;k++){const i=order[k];ctx.fillText(cellG[i],(i%cols)*cw,((i/cols)|0)*ch)}
+  }
+  stat={lit,dec:decAll,fly:0,pulse,words:0,sc};
+  if(sc===1)drawParts(u);
+  if(cf>0)drawCenter(bs,cf);
+  if(sc>=2)drawWords(tt-B[1],bs);
+  if(sc===3)drawHearts(tt,u);
+  ctx.globalAlpha=1;
+}
+
+function drawParts(u){
+  if(!parts.length)makeParts();
+  let fly=0;
+  for(const p of parts){
+    const x0=p.sc*cw,y0=p.sr*ch,x1=p.dc*cw,y1=p.dr*ch,len=Math.hypot(x1-x0,y1-y0)||1,px=-(y1-y0)/len,py=(x1-x0)/len;
+    const e0=smooth((u-p.delay)/0.55);if(e0<=0||e0>=1)continue;fly++;
+    for(let k=0;k<3;k++){
+      const e=smooth((u-p.delay-k*0.035)/0.55);if(e<=0)continue;
+      const off=p.sw*Math.sin(Math.PI*e)*len*0.18;
+      ctx.fillStyle=PAL[p.fam*LV+LV-1-k*4];
+      ctx.fillText(k?GL[(p.sc+k)%GL.length]:p.g,x0+(x1-x0)*e+px*off,y0+(y1-y0)*e+py*off);
+    }
+  }
+  stat.fly=fly;
+}
+
+function drawCenter(bs,cf){
+  const f=0.36*S,ga=ctx.globalAlpha;
+  ctx.globalAlpha=ga*cf;ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";
+  ctx.font="700 "+f+"px 'JetBrains Mono',monospace";
+  [["I LOVE",-1],["YOU",1]].forEach(([t,sg])=>{
+    const y=CY+(CY-0.12*S+sg*0.29*S-CY)*bs;
+    ctx.save();ctx.translate(CX,y);ctx.scale(bs,bs*1.5);
+    ctx.lineWidth=f*0.14;ctx.strokeStyle="rgba(6,2,10,.9)";ctx.strokeText(t,0,0);
+    ctx.shadowColor="rgba(255,61,127,.95)";ctx.shadowBlur=18;
+    ctx.fillStyle="#fff4f8";ctx.fillText(t,0,0);ctx.restore();
+  });
+  ctx.globalAlpha=ga;ctx.shadowBlur=0;ctx.textAlign="left";ctx.textBaseline="top";
+}
+
+function drawWords(lt,bs){
+  ctx.font="700 "+wordPx+"px 'JetBrains Mono','Vazirmatn',monospace";
+  ctx.lineWidth=3;ctx.lineJoin="round";ctx.strokeStyle="rgba(6,2,10,.9)";ctx.textBaseline="middle";
+  let shown=0,toks=0;
+  for(const s of slots){
+    const n=Math.floor((lt-s.t0)*28);if(n<=0)continue;
+    ctx.font="700 "+(s.big?wordPx+3.5:wordPx)+"px 'JetBrains Mono','Vazirmatn',monospace";
+    shown++;toks+=s.text.split(" ").length;
+    const full=s.text,typing=n<full.length,txt=full.slice(0,Math.min(n,full.length))+(typing?"_":"");
+    const rtl=isRtl(full);let x=s.x,al=s.al;
+    if(rtl){const fw=ctx.measureText(full).width;x=al==="left"?s.x+fw/2:al==="right"?s.x-fw/2:s.x;al="center";ctx.direction="rtl"}
+    x=CX+(x-CX)*bs;const y=CY+(s.y-CY)*bs;
+    ctx.textAlign=al;
+    ctx.strokeText(txt,x,y);
+    ctx.shadowColor="rgba(255,61,127,.9)";ctx.shadowBlur=8;
+    ctx.fillStyle=s.fam===2?"#ffe9f0":"#ff8ccb";ctx.fillText(txt,x,y);
+    ctx.shadowBlur=0;ctx.direction="ltr";
+  }
+  ctx.textBaseline="top";ctx.textAlign="left";
+  stat.words=toks;stat.langs=shown;
+}
+
+function drawHearts(tt,u){
+  const cnt=Math.ceil(14*smooth(u*3));
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor="rgba(255,61,127,.9)";ctx.shadowBlur=10;
+  for(let k=0;k<cnt;k++){
+    const per=3.2+hash(k,1)*2,ph=((tt-B[2])/per+hash(k,2))%1;
+    ctx.globalAlpha=Math.sin(Math.PI*ph)*0.9;
+    ctx.fillStyle=k%2?"#ff8ccb":"#ff3d7f";
+    ctx.font=(9+hash(k,4)*13)+"px 'JetBrains Mono',monospace";
+    ctx.fillText("\u2665",CX+(hash(k,3)-0.5)*1.5*S,CY+0.9*S-ph*1.9*S);
+  }
+  ctx.shadowBlur=0;ctx.globalAlpha=1;
+  if(NAME){
+    ctx.font="700 15px 'JetBrains Mono','Vazirmatn',monospace";ctx.fillStyle="#ff9ad0";
+    ctx.globalAlpha=smooth(u*3);ctx.fillText("\u2014 "+NAME+" \u2014",CX,CY+1.2*S);ctx.globalAlpha=1;
+  }
+  ctx.textAlign="left";ctx.textBaseline="top";
+}
+
+/* ---------- HUD and code panel ---------- */
+const CODE=[
+["def phrase(t, u):                # the phrase decodes out of noise",
+ "    lum = phrase_cells()[\"lum\"]",
+ "    p = smooth(u * 3.0 - C / 90 * 0.8 - RND * 0.4)",
+ "    flick = 0.8 + 0.2 * np.sin(t * 9 + RND * 40)",
+ "    sweep = np.exp(-((C / 90 * 1.2 - t * 0.5) % 1.6) ** 2)",
+ "    glow = np.clip(lum * (p * flick + 0.5 * sweep), 0, 1)",
+ "    return Field(glow, decoded=float(p.mean()))"],
+["def form(t, u):                  # the letters fly out and form a heart",
+ "    P = particles()",
+ "    for lag in (0.15, 0.1, 0.05, 0.0):",
+ "        e = smooth((u - lag - P[\"delay\"]) / 0.55)",
+ "        r = P[\"r0\"] + (P[\"r1\"] - P[\"r0\"]) * e",
+ "        r += swirl * np.sin(np.pi * e)     # comet tail",
+ "    return Field(lum, flying=int(((e > 0) & (e < 1)).sum()))"],
+["def love(t, u):                  # words flood the heart",
+ "    return compose(t, smooth(u * 1.25))",
+ "",
+ "def words(t):",
+ "    for slot in SLOTS:",
+ "        n = int((t - slot.t0) * 28)",
+ "        draw(slot.text[:n] + \"_\")"],
+["def finale(t, u):                # glow wave and rising hearts",
+ "    return compose(t, 1.0, wave=smooth(u * 3), hearts=smooth(u * 2))",
+ "",
+ "SCENES = [(phrase, 3.2), (form, 3.6), (love, 12), (finale, 5)]",
+ "if __name__ == \"__main__\":",
+ "    run(__file__, SCENES, NICK, PALETTE)",
+ ""]];
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const hl=s=>esc(s).replace(/(#.*)$/,'<span class="cm">$1</span>').replace(/\b(def|return|for|in|if)\b/g,'<span class="kw">$1</span>').replace(/\b(smooth|compose|Field|particles|run)\b/g,'<span class="fn">$1</span>');
+const linesEl=$("lines"),hudEl=$("hud"),clkEl=$("clk");
+let codeKey="",hudAt=0;
+function ui(tt,now){
+  clkEl.textContent="t "+(tt<10?"0":"")+tt.toFixed(2)+"s";
+  const sc=stat.sc,on=Math.floor(tt*1.7)%CODE[sc].length,key=sc+":"+on;
+  if(key!==codeKey){
+    codeKey=key;const base=[191,201,222,226][sc];
+    linesEl.innerHTML=CODE[sc].map((l,k)=>'<div class="ln'+(k===on?" on":"")+'"><em>'+(base+k)+"</em><span>"+hl(l)+"</span></div>").join("");
+  }
+  if(now-hudAt<100)return;hudAt=now;
+  const f=v=>Math.round(v).toLocaleString("en"),who=NAME_EN;
+  const a=sc===0?"letters <b>"+stat.lit+"</b>   decoded <b>"+stat.dec.toFixed(2)+"</b>":
+    sc===1?"flying <b>"+stat.fly+"</b>   letters <b>"+parts.length+"</b>   beat <b>"+stat.pulse.toFixed(2)+"</b>":
+    "words <b>"+(stat.words||0)+"</b>   languages <b>"+(stat.langs||0)+"</b>   bpm <b>72</b>";
+  hudEl.innerHTML="for "+esc(who)+" \u00b7 2026\n"+a+"\nglyphs <b>"+f(stat.lit)+"</b>   scene <b>"+SCN[sc]+"</b>";
+}
+
+/* ---------- run ---------- */
+let t0=0,last=0,running=false,prevT=0,booted=false;
+function loop(now){
+  if(!running)return;requestAnimationFrame(loop);
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  const tt=((now-t0)/1000)%DUR;
+  if(tt<prevT){parts=[]}prevT=tt;
+  frame(tt,dt);ui(tt,now);
+}
+function setup(){resize();layoutWords();makeParts()}
+let rz=0;
+addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{setup();if(!running)return},150)});
+async function boot(){
+  try{await Promise.race([Promise.all([document.fonts.load("700 12px 'JetBrains Mono'"),document.fonts.load("500 12px 'Vazirmatn'"),document.fonts.load("400 12px 'JetBrains Mono'")]),new Promise(r=>setTimeout(r,2500))])}catch(e){}
+  setup();booted=true;
+}
+const veil=$("veil");
+async function start(){
+  if(running)return;
+  if(!booted)await boot();
+  veil.classList.add("gone");
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}
+  const q=new URLSearchParams(location.search);
+  t0=performance.now()-(parseFloat(q.get("t"))||0)*1000;
+  last=performance.now();running=true;requestAnimationFrame(loop);
+}
+const letter=$("letter");
+function openLetter(o){letter.classList.toggle("open",o);if(o)letter.querySelector(".paper").scrollTop=0}
+$("note").addEventListener("click",()=>openLetter(true));
+$("close").addEventListener("click",()=>openLetter(false));
+letter.addEventListener("click",e=>{if(e.target===letter)openLetter(false)});
+addEventListener("keydown",e=>{if(e.key==="Escape")openLetter(false)});
+veil.addEventListener("click",start);
+veil.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")start()});
+window.__heart={start,seek:async s=>{if(!booted)await boot();veil.classList.add("gone");running=false;prevT=0;
+  const dt=1/60;for(let t=Math.max(0,s-1.5);t<=s;t+=dt)frame(t,dt);ui(s,1e9)}};
+boot();
+})();
+</script>
+
+</body></html>
